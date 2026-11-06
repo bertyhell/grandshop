@@ -21,8 +21,11 @@ fn main() -> Result<(), slint::PlatformError> {
         controller.open_path(path.into());
     }
 
+    // Maximize after showing: some backends ignore it on a window that is not yet mapped.
+    app.show()?;
     app.window().set_maximized(true);
-    app.run()
+    slint::run_event_loop()?;
+    app.hide()
 }
 
 /// Applies the saved settings and lets the settings dialog change them.
