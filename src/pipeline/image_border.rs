@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use anyhow::{Context, Result};
-use image::RgbaImage;
+use image::{Rgba, RgbaImage};
 use include_dir::{include_dir, Dir};
 
 use crate::resample::resize_exact;
@@ -136,9 +136,28 @@ fn repeat(tile: &RgbaImage, count: u32, horizontal: bool) -> RgbaImage {
     strip
 }
 
-/// Draws border `name` over the edges of the image. `border_width` is the width of the
-/// top-left corner in output pixels; everything else scales with it.
-pub fn add_image_border(image: &RgbaImage, name: &str, border_width: f32) -> Result<RgbaImage> {
+/// Recolours a border piece: black becomes `line`, white becomes `fill` and greys blend in
+/// between. Black and white leave the piece unchanged.
+fn tint(piece: &RgbaImage, line: Rgba<u8>, fill: Rgba<u8>) -> RgbaImage {
+    let mut out = piece.clone();
+    if line.0[..3] == [0, 0, 0] && fill.0[..3] == [255, 255, 255] {
+        return out;
+    }
+    for pixel in out.pixels_mut() {
+        for i in 0..3 {
+            let v = pixel[i] as i32;
+            let (l, f) = (line[i] as i32, fill[i] as i32);
+            pixel[i] = (l + (f - l) * v / 255).clamp(0, 255) as u8;
+        }
+    }
+    out
+}
+
+/// Draws border `name` over the edges of the image, its black lines in `line` and its white
+/// parts in `fill`.
+/// `border_width` is the width of the top-left corner in output pixels; everything else
+/// scales with it.
+pub fn add_image_border(image: &RgbaImage, name: &str, border_width: f32, line: Rgba<u8>, fill: Rgba<u8>) -> Result<RgbaImage> {
     let set = load_border(name)?;
     let piece = |p: Piece| match p {
         Piece::CornerTopLeft => &set.corner_top_left,
@@ -154,7 +173,8 @@ pub fn add_image_border(image: &RgbaImage, name: &str, border_width: f32) -> Res
 
     let mut out = image.clone();
     for (p, rect) in layout(image.width(), image.height(), scale, |p| piece(p).dimensions()) {
-        let source = piece(p);
+        let tinted = tint(piece(p), line, fill);
+        let source = &tinted;
         let rendered = match p {
             Piece::EdgeTop | Piece::EdgeBottom => {
                 let tile_width = source.width() as f32 * scale;
@@ -188,7 +208,7 @@ mod tests {
 
     #[test]
     fn unknown_border_is_an_error() {
-        assert!(add_image_border(&RgbaImage::new(100, 100), "nope", 10.0).is_err());
+        assert!(add_image_border(&RgbaImage::new(100, 100), "nope", 10.0, Rgba([0, 0, 0, 255]), Rgba([255, 255, 255, 255])).is_err());
     }
 
     #[test]
@@ -223,6 +243,14 @@ mod tests {
     }
 
     #[test]
+    fn tint_turns_black_into_the_line_and_white_into_the_fill() {
+        let piece = RgbaImage::from_fn(2, 1, |x, _| if x == 0 { Rgba([0, 0, 0, 200]) } else { Rgba([255, 255, 255, 255]) });
+        let out = tint(&piece, Rgba([200, 30, 40, 255]), Rgba([10, 120, 20, 255]));
+        assert_eq!(out.get_pixel(0, 0), &Rgba([200, 30, 40, 200]));
+        assert_eq!(out.get_pixel(1, 0), &Rgba([10, 120, 20, 255]));
+    }
+
+    #[test]
     fn small_images_skip_edges() {
         let rects = layout(100, 100, 1.0, |_| (80, 80));
         assert!(rects.iter().all(|(p, _)| !matches!(p, Piece::EdgeTop | Piece::EdgeBottom | Piece::EdgeLeft | Piece::EdgeRight)));
@@ -231,7 +259,7 @@ mod tests {
     #[test]
     fn draws_over_the_edges_and_keeps_the_size() {
         let image = RgbaImage::from_pixel(800, 600, Rgba([255, 0, 255, 255]));
-        let out = add_image_border(&image, "floral_curly", 100.0).unwrap();
+        let out = add_image_border(&image, "floral_curly", 100.0, Rgba([0, 0, 0, 255]), Rgba([255, 255, 255, 255])).unwrap();
         assert_eq!(out.dimensions(), (800, 600));
         assert_eq!(out.get_pixel(400, 300), &Rgba([255, 0, 255, 255]), "centre untouched");
         let changed_near_edge = (0..800).filter(|&x| out.get_pixel(x, 20) != image.get_pixel(x, 20)).count();

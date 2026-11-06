@@ -682,7 +682,7 @@ impl Controller {
             .filter_map(|index| {
                 let card = self.cards.row_data(index).unwrap();
                 let field = match card.kind {
-                    ModKind::AddBorder => ColorField::Color,
+                    ModKind::AddBorder | ModKind::AddImageBorder => ColorField::Color,
                     ModKind::Annotate => ColorField::TextColor,
                     ModKind::Rotate if !card.params.rotate_fill => ColorField::Background,
                     ModKind::Crop if card.params.enlarge => ColorField::Background,
@@ -794,7 +794,11 @@ fn default_params(kind: ModKind, image_width: i32, image_height: i32) -> ModPara
             params.thickness = 5.0;
             params.color = Color::from_rgb_u8(0x22, 0x5e, 0xff);
         }
-        ModKind::AddImageBorder => params.border_width = 5.0,
+        ModKind::AddImageBorder => {
+            params.border_width = 5.0;
+            params.color = Color::from_rgb_u8(0, 0, 0);
+            params.background = Color::from_rgb_u8(255, 255, 255);
+        }
         ModKind::Brightness => {
             params.factor = 1.1;
             params.contrast = 1.1;
@@ -870,6 +874,8 @@ fn to_modification(card: &ModEntry, borders: &[String]) -> Modification {
         ModKind::AddImageBorder => Modification::AddImageBorder {
             border: usize::try_from(p.border_index).ok().and_then(|i| borders.get(i)).cloned(),
             percent: p.border_width.max(0.0),
+            color: rgba(p.color),
+            fill: rgba(p.background),
         },
         ModKind::Brightness => {
             Modification::Brightness { factor: p.factor, contrast: p.contrast, saturation: p.saturation }
@@ -1274,7 +1280,7 @@ fn estimate_file_size(ui: slint::Weak<AppWindow>, shared: Arc<RenderShared>, out
 fn border_thumbnail(name: &str) -> RgbaImage {
     let (width, height) = BORDER_THUMBNAIL_SIZE;
     let plain = RgbaImage::from_pixel(width, height, Rgba([0xdd, 0xe6, 0xee, 255]));
-    pipeline::image_border::add_image_border(&plain, name, height as f32 * 0.3).unwrap_or(plain)
+    pipeline::image_border::add_image_border(&plain, name, height as f32 * 0.3, Rgba([0, 0, 0, 255]), Rgba([255, 255, 255, 255])).unwrap_or(plain)
 }
 
 fn to_pixel_buffer(image: &RgbaImage) -> SharedPixelBuffer<Rgba8Pixel> {

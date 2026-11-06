@@ -31,8 +31,9 @@ pub enum Modification {
     /// Solid border around the image on every side, `percent` of its shorter side thick.
     AddBorder { percent: f32, color: Rgba<u8> },
     /// Decorative border drawn over the edges of the image, its corners `percent` of the
-    /// shorter side wide. `None` until a style is picked.
-    AddImageBorder { border: Option<String>, percent: f32 },
+    /// shorter side wide, its black lines drawn in `color` and its white parts in `fill`.
+    /// `None` until a style is picked.
+    AddImageBorder { border: Option<String>, percent: f32, color: Rgba<u8>, fill: Rgba<u8> },
     /// Multiplies the lightness and the colour intensity, then stretches the contrast; 1.0
     /// leaves the image unchanged.
     Brightness { factor: f32, contrast: f32, saturation: f32 },
@@ -115,9 +116,9 @@ pub fn apply_step(
             Ok((add_border::add_border(image, scale_px(*thickness, scale), *color), logical))
         }
         Modification::AddImageBorder { border: None, .. } => Ok((image.clone(), logical)),
-        Modification::AddImageBorder { border: Some(name), percent } => {
+        Modification::AddImageBorder { border: Some(name), percent, color, fill } => {
             let border_width = (percent_of_shorter_side(*percent, logical).round() * scale).max(1.0);
-            Ok((image_border::add_image_border(image, name, border_width)?, logical))
+            Ok((image_border::add_image_border(image, name, border_width, *color, *fill)?, logical))
         }
         Modification::Brightness { factor, contrast, saturation } => {
             Ok((brightness::brightness(image, *factor, *contrast, *saturation), logical))
@@ -362,7 +363,12 @@ mod tests {
             Modification::AddBorder { percent: 120.0 / 21.6, color: Rgba([34, 94, 255, 255]) },
             Modification::Crop { top: 40, right: 80, bottom: 120, left: 160 },
             Modification::Sepia { strength: 1.0 },
-            Modification::AddImageBorder { border: Some("floral_curly".into()), percent: 200.0 / 21.6 },
+            Modification::AddImageBorder {
+                border: Some("floral_curly".into()),
+                percent: 200.0 / 21.6,
+                color: Rgba([0, 0, 0, 255]),
+                fill: Rgba([255, 255, 255, 255]),
+            },
             Modification::Rotate { angle: 12.5, background: Rgba([255, 255, 255, 255]), fill: false },
             Modification::Mirror { horizontal: true, vertical: false },
             Modification::Greyscale { strength: 1.0 },

@@ -63,6 +63,26 @@ export component AddImageBorderControls inherits Panel {
             edited(value) => { AppState.set-number(root.index, ModField.border-width, value); }
         }
     }
+
+    FormField {
+        label: @tr("Line color");
+        ColorInput {
+            index: root.index;
+            field: ColorField.color;
+            value: root.params.color;
+            edited(value) => { AppState.set-color(root.index, ColorField.color, value); }
+        }
+    }
+
+    FormField {
+        label: @tr("Fill color");
+        ColorInput {
+            index: root.index;
+            field: ColorField.background;
+            value: root.params.background;
+            edited(value) => { AppState.set-color(root.index, ColorField.background, value); }
+        }
+    }
 }
 
 export component BrightnessControls inherits Panel {

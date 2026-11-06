@@ -107,6 +107,6 @@ fn annotate() {
 /// Rust version uses the split files (corner 187 px), so allow small geometric differences.
 #[test]
 fn add_image_border() {
-    let modification = Modification::AddImageBorder { border: Some("floral_curly".into()), percent: percent(133.0) };
+    let modification = Modification::AddImageBorder { border: Some("floral_curly".into()), percent: percent(133.0), color: image::Rgba([0, 0, 0, 255]), fill: image::Rgba([255, 255, 255, 255]) };
     check("addImageBorder-floral_curly-133.png", modification, 6.0, 0.05);
 }
