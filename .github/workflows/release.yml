@@ -1,5 +1,6 @@
 # Builds the installers for Linux, macOS and Windows and publishes them as a GitHub release
-# when a version tag (v1.2.3) is pushed for a commit on the release branch.
+# when a version tag (v1.2.3) is pushed for a commit on the release branch. The release text
+# comes from release-notes/<tag>.md.
 name: Release
 
 on:
@@ -24,6 +25,13 @@ jobs:
           git fetch origin release
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/release; then
             echo "::error::$GITHUB_REF_NAME is not on release, not releasing"
+            exit 1
+          fi
+
+      - name: Tag must have release notes
+        run: |
+          if [ ! -s "release-notes/$GITHUB_REF_NAME.md" ]; then
+            echo "::error::release-notes/$GITHUB_REF_NAME.md is missing"
             exit 1
           fi
 
@@ -103,6 +111,9 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      # For release-notes/<tag>.md
+      - uses: actions/checkout@v5
+
       - uses: actions/download-artifact@v7
         with:
           path: packages
@@ -111,4 +122,4 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: packages/*
-          generate_release_notes: true
+          body_path: release-notes/${{ github.ref_name }}.md
