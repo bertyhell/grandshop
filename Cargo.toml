@@ -34,6 +34,8 @@ sha2 = "0.10"
 # Run the AI models on the graphics card: DirectX 12 on Windows, Core ML on macOS
 [target.'cfg(windows)'.dependencies]
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["directml"] }
+# Reads the screen's work area to size and place the window
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["coreml"] }

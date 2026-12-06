@@ -21,11 +21,41 @@ fn main() -> Result<(), slint::PlatformError> {
         controller.open_path(path.into());
     }
 
+    #[cfg(windows)]
+    fit_to_work_area(app.window());
+
     // Maximize after showing: some backends ignore it on a window that is not yet mapped.
     app.show()?;
     app.window().set_maximized(true);
     slint::run_event_loop()?;
     app.hide()
+}
+
+/// Sizes the window to 80% of the screen's work area and centers it there.
+///
+/// Without an explicit size, Slint resizes the new window to its preferred size once it exists,
+/// and on Windows any resize un-maximizes a window, so it would open restored instead. That
+/// preferred size can also be taller than a scaled laptop screen. With this size the window
+/// opens maximized, and un-maximizing it brings it back fully on screen.
+#[cfg(windows)]
+fn fit_to_work_area(window: &slint::Window) {
+    use windows_sys::Win32::Foundation::RECT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SPI_GETWORKAREA, SystemParametersInfoW};
+
+    // The primary screen minus the taskbar, in physical pixels: winit made the process DPI-aware
+    // when Slint created its event loop.
+    let mut area = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    let ok = unsafe { SystemParametersInfoW(SPI_GETWORKAREA, 0, (&raw mut area).cast(), 0) };
+    let (area_width, area_height) = (area.right - area.left, area.bottom - area.top);
+    if ok == 0 || area_width <= 0 || area_height <= 0 {
+        return;
+    }
+    let (width, height) = (area_width * 4 / 5, area_height * 4 / 5);
+    window.set_size(slint::PhysicalSize::new(width as u32, height as u32));
+    window.set_position(slint::PhysicalPosition::new(
+        area.left + (area_width - width) / 2,
+        area.top + (area_height - height) / 2,
+    ));
 }
 
 /// Applies the saved settings and lets the settings dialog change them.
